@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="service_desc">Shows a SAVE button over the browser apps. When you tap it, it reads the text on the screen and saves the Claude replies to a txt file in the folder you chose. It only reads when you tap SAVE.</string>
+</resources>
