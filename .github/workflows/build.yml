@@ -1,0 +1,79 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 10 chunks x 10 copies = 100 copies (1 ... 100).
+        # For 150 copies: add chunks 10 to 14 here. Or change PER_CHUNK below.
+        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    env:
+      PER_CHUNK: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare signing key
+        run: base64 -d keystore.b64 > debug-fixed.keystore
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APKs
+        shell: bash
+        run: |
+          mkdir -p out
+          START=$(( ${{ matrix.chunk }} * PER_CHUNK + 1 ))
+          END=$(( START + PER_CHUNK - 1 ))
+          for i in $(seq $START $END); do
+            echo "=== Building copy $i ===" | tee -a build-log.txt
+            gradle :app:assembleDebug -PcopyId=$i --stacktrace 2>&1 | tee -a build-log.txt
+            cp app/build/outputs/apk/debug/app-debug.apk out/$i.apk
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apks-${{ matrix.chunk }}
+          path: out/*.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log-${{ matrix.chunk }}
+          path: build-log.txt
+
+  controller:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare signing key
+        run: base64 -d keystore.b64 > debug-fixed.keystore
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build controller APK
+        run: gradle :controller:assembleDebug --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: controller-apk
+          path: controller/build/outputs/apk/debug/*.apk
